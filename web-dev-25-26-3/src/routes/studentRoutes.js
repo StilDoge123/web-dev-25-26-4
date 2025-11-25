@@ -46,9 +46,10 @@ router.get("/", async (req, res) => {
   try {
     const studentRepo = AppDataSource.getRepository("Student");
     const students = await studentRepo.find({
-      relations: ["university"],
+      relations: ["university", "subjects"],
     });
 
+    console.log('GET /students - Students with relations:', JSON.stringify(students, null, 2));
     res.json(students);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -60,7 +61,7 @@ router.get("/:id", async (req, res) => {
     const studentRepo = AppDataSource.getRepository("Student");
     const student = await studentRepo.findOne({
       where: { id: parseInt(req.params.id) },
-      relations: ["university"],
+      relations: ["university", "subjects"],
     });
 
     if (!student) {
@@ -121,10 +122,17 @@ router.delete("/:id", async (req, res) => {
     const studentRepo = AppDataSource.getRepository("Student");
     const student = await studentRepo.findOne({
       where: { id: parseInt(req.params.id) },
+      relations: ["subjects"],
     });
 
     if (!student) {
       return res.status(404).json({ error: "Student not found" });
+    }
+
+    // Clear many-to-many relations first to avoid FK issues in some DB setups
+    if (student.subjects && student.subjects.length > 0) {
+      student.subjects = [];
+      await studentRepo.save(student);
     }
 
     await studentRepo.remove(student);
@@ -133,5 +141,114 @@ router.delete("/:id", async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+router.post("/:studentId/subjects/:subjectId", async (req, res) => {
+  try {
+    const studentId = parseInt(req.params.studentId);
+    const subjectId = parseInt(req.params.subjectId);
+
+    const studentRepo = AppDataSource.getRepository("Student");
+    const subjectRepo = AppDataSource.getRepository("Subject");
+    const student = await studentRepo.findOne({
+      where: { id: studentId },
+      relations: ["subjects"],
+    });
+    const subject = await subjectRepo.findOne({
+      where: { id: subjectId },
+      relations: ["students"],
+    });
+    if (!student) {
+      return res.status(404).json({error: "Student not found"});
+    }
+    if (!subject) {
+      return res.status(404).json({error: "Subject not found"});
+    }
+    student.subjects = student.subjects || [];
+    const alreadyEnrolled = student.subjects.some(s => s.id === subject.id);
+    if (alreadyEnrolled) {
+      return res.status(409).json({ error: "Student already enrolled in subject" });
+    }
+
+    student.subjects.push(subject);
+    await studentRepo.save(student);
+
+    const result = await studentRepo.findOne({
+      where: { id: student.id },
+      relations: ["subjects", "university"],
+    });
+    
+    return res.status(200).json(result);
+  }
+  catch(error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.delete("/:studentId/subjects/:subjectId", async (req, res) => { 
+  try {
+    const studentId = parseInt(req.params.studentId);
+    const subjectId = parseInt(req.params.subjectId);
+    
+    const studentRepo = AppDataSource.getRepository("Student");
+    const subjectRepo = AppDataSource.getRepository("Subject");
+
+    const student = await studentRepo.findOne({
+      where: { id: studentId },
+      relations: ["subjects"],
+    });
+    const subject = await subjectRepo.findOne({
+      where: { id: subjectId },
+      relations: ["students"],
+    });
+
+    if (!student) {
+      return res.status(404).json({error: "Student not found"});
+    }
+    if (!subject) {
+      return res.status(404).json({error: "Subject not found"});
+    }
+
+    student.subjects = student.subjects || [];
+
+    const notEnrolled = student.subjects.every(s => s.id !== subject.id);
+    if (notEnrolled) {
+      return res.status(409).json({ error: "Student not enrolled in subject" });
+    }
+
+    student.subjects = student.subjects.filter(s => s.id !== subject.id);
+    await studentRepo.save(student);
+    
+    const result = await studentRepo.findOne({
+      where: { id: student.id },
+      relations: ["subjects", "university"],
+    });
+    
+    return res.status(200).json(result);
+  }
+  catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get("/:studentId/subjects", async (req, res) => {
+  try{
+    const studentId = parseInt(req.params.studentId);
+    const studentRepo = AppDataSource.getRepository("Student");
+    const student = await studentRepo.findOne({
+      where: { id: studentId },
+      relations: ["subjects"],
+    });
+
+    if (!student) {
+      return res.status(404).json({error: "Student not found"});
+    }
+
+    return res.status(200).json(student.subjects);
+
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
 
 module.exports = router;

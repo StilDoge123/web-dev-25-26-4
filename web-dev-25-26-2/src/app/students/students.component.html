@@ -66,6 +66,9 @@
       <a routerLink="/university" style="color: var(--p-primary-color); text-decoration: none;">
         → Manage Universities
       </a>
+      <a routerLink="/subject" style="color: var(--p-primary-color); text-decoration: none;">
+        → Manage Subjects
+      </a>
     </div>
 
     <span class="title">Student Form</span>
@@ -174,6 +177,7 @@
             <th>Middle Name</th>
             <th>Last Name</th>
             <th>University</th>
+            <th>Subjects</th>
             <th>Actions</th>
           </tr>
         </ng-template>
@@ -184,6 +188,15 @@
             <td>{{ student.middleName || '-' }}</td>
             <td>{{ student.lastName }}</td>
             <td>{{ getUniversityName(student) }}</td>
+            <td>
+              <p-button
+                [label]="getSubjectsDisplay(student)"
+                severity="info"
+                [text]="true"
+                (click)="openSubjectModal(student)"
+                [ngStyle]="{ 'padding': '0', 'justify-content': 'flex-start' }"
+              ></p-button>
+            </td>
             <td>
               <div style="display: flex; gap: 0.5rem;">
                 <p-button
@@ -208,7 +221,7 @@
         </ng-template>
         <ng-template pTemplate="emptymessage">
           <tr>
-            <td colspan="6" style="text-align: center; padding: 2rem;">
+            <td colspan="7" style="text-align: center; padding: 2rem;">
               No students found
             </td>
           </tr>
@@ -216,5 +229,76 @@
       </p-table>
     </div>
   </div>
+
+  <!-- Subject Management Modal -->
+  <p-dialog
+    [(visible)]="showSubjectModal"
+    [header]="selectedStudent ? 'Manage Subjects - ' + selectedStudent.firstName + ' ' + selectedStudent.lastName : 'Manage Subjects'"
+    [modal]="true"
+    [style]="{ width: '50vw' }"
+    [breakpoints]="{ '960px': '75vw', '640px': '90vw' }"
+    [closable]="true"
+    (onHide)="closeSubjectModal()"
+  >
+    <div *ngIf="enrollmentError" style="margin-bottom: 1rem; color: var(--p-red-500);">
+      {{ enrollmentError }}
+    </div>
+
+    <div *ngIf="subjectsError" style="margin-bottom: 1rem; padding: 1rem; background: light-dark(var(--p-amber-50), var(--p-surface-800)); border-radius: 0.5rem; color: light-dark(var(--p-amber-900), var(--p-amber-200)); border-left: 3px solid var(--p-amber-500);">
+      {{ subjectsError }}
+    </div>
+
+    <div style="margin-bottom: 1.5rem;">
+      <h3 style="margin: 0 0 1rem 0; font-weight: 600;">Enrolled Subjects</h3>
+      <div *ngIf="selectedStudentSubjects.length === 0; else enrolledSubjectsTemplate" style="padding: 1rem; background: light-dark(var(--p-surface-100), var(--p-surface-800)); border-radius: 0.5rem;">
+        No subjects enrolled
+      </div>
+      <ng-template #enrolledSubjectsTemplate>
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <div *ngFor="let subject of selectedStudentSubjects" style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; background: light-dark(var(--p-surface-50), var(--p-surface-800)); border-radius: 0.5rem; border-left: 3px solid var(--p-primary-color);">
+            <div>
+              <div style="font-weight: 600;">{{ subject.name }}</div>
+              <div style="font-size: 0.875rem; color: light-dark(var(--p-text-color-secondary), var(--p-surface-400));">{{ subject.code }} • {{ subject.credits }} credits</div>
+            </div>
+            <p-button
+              icon="pi pi-times"
+              severity="danger"
+              [rounded]="true"
+              [outlined]="true"
+              (click)="unenrollFromSubject(subject.id || 0)"
+              [loading]="enrollmentLoading"
+              [disabled]="enrollmentLoading"
+            ></p-button>
+          </div>
+        </div>
+      </ng-template>
+    </div>
+
+    <div style="margin-top: 1.5rem;">
+      <h3 style="margin: 0 0 1rem 0; font-weight: 600;">Available Subjects</h3>
+      <div *ngIf="getAvailableSubjects().length === 0; else availableSubjectsTemplate" style="padding: 1rem; background: light-dark(var(--p-surface-100), var(--p-surface-800)); border-radius: 0.5rem;">
+        All subjects are already enrolled
+      </div>
+      <ng-template #availableSubjectsTemplate>
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <div *ngFor="let subject of getAvailableSubjects()" style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; background: light-dark(var(--p-surface-50), var(--p-surface-800)); border-radius: 0.5rem;">
+            <div>
+              <div style="font-weight: 600;">{{ subject.name }}</div>
+              <div style="font-size: 0.875rem; color: light-dark(var(--p-text-color-secondary), var(--p-surface-400));">{{ subject.code }} • {{ subject.credits }} credits</div>
+            </div>
+            <p-button
+              icon="pi pi-plus"
+              severity="success"
+              [rounded]="true"
+              [outlined]="true"
+              (click)="enrollInSubject(subject.id || 0)"
+              [loading]="enrollmentLoading"
+              [disabled]="enrollmentLoading"
+            ></p-button>
+          </div>
+        </div>
+      </ng-template>
+    </div>
+  </p-dialog>
 </main>
 

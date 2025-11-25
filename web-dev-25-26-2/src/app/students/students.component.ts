@@ -7,7 +7,8 @@ import { MessageModule } from 'primeng/message';
 import { CommonModule } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { SelectModule } from 'primeng/select';
-import { ApiService, Student, University } from '../services/api.service';
+import { DialogModule } from 'primeng/dialog';
+import { ApiService, Student, University, Subject } from '../services/api.service';
 
 @Component({
   selector: 'app-students',
@@ -21,6 +22,7 @@ import { ApiService, Student, University } from '../services/api.service';
     ReactiveFormsModule,
     TableModule,
     SelectModule,
+    DialogModule,
   ],
   templateUrl: './students.component.html',
   styleUrl: './students.component.scss',
@@ -29,9 +31,16 @@ export class StudentsComponent implements OnInit {
   registrationForm: FormGroup;
   students: Student[] = [];
   universities: Array<{ label: string; value: number }> = [];
+  allSubjects: Subject[] = [];
   loading = false;
   error: string | null = null;
   editingStudent: Student | null = null;
+  showSubjectModal = false;
+  selectedStudent: Student | null = null;
+  selectedStudentSubjects: Subject[] = [];
+  enrollmentLoading = false;
+  enrollmentError: string | null = null;
+  subjectsError: string | null = null;
 
   constructor(
     private fb: FormBuilder,
@@ -49,6 +58,7 @@ export class StudentsComponent implements OnInit {
   ngOnInit() {
     this.loadStudents();
     this.loadUniversities();
+    this.loadSubjects();
   }
 
   loadStudents() {
@@ -56,6 +66,7 @@ export class StudentsComponent implements OnInit {
     this.error = null;
     this.apiService.getStudents().subscribe({
       next: (students) => {
+        console.log('Loaded students:', students);
         this.students = students;
         this.loading = false;
       },
@@ -78,6 +89,19 @@ export class StudentsComponent implements OnInit {
       error: (err) => {
         this.error = 'Failed to load universities: ' + (err.error?.error || err.message);
         console.error('Error loading universities:', err);
+      }
+    });
+  }
+
+  loadSubjects() {
+    this.apiService.getSubjects().subscribe({
+      next: (subjects) => {
+        this.allSubjects = subjects;
+        this.subjectsError = null;
+      },
+      error: (err) => {
+        this.subjectsError = 'No subjects available';
+        console.error('Error loading subjects:', err);
       }
     });
   }
@@ -185,6 +209,81 @@ export class StudentsComponent implements OnInit {
 
   getUniversityName(student: Student): string {
     return student.university?.name || 'N/A';
+  }
+
+  getSubjectsDisplay(student: Student): string {
+    if (!student.subjects || student.subjects.length === 0) {
+      return 'No subjects';
+    }
+    return student.subjects.map(s => s.name).join(', ');
+  }
+
+  openSubjectModal(student: Student) {
+    this.selectedStudent = student;
+    this.selectedStudentSubjects = student.subjects || [];
+    this.showSubjectModal = true;
+  }
+
+  closeSubjectModal() {
+    this.showSubjectModal = false;
+    this.selectedStudent = null;
+    this.selectedStudentSubjects = [];
+    this.enrollmentError = null;
+    this.loadStudents();
+  }
+
+  getAvailableSubjects(): Subject[] {
+    if (!this.selectedStudent?.subjects) {
+      return this.allSubjects;
+    }
+    const enrolledIds = new Set(this.selectedStudent.subjects.map(s => s.id));
+    return this.allSubjects.filter(s => !enrolledIds.has(s.id));
+  }
+
+  enrollInSubject(subjectId: number) {
+    if (!this.selectedStudent?.id) return;
+    this.enrollmentLoading = true;
+    this.enrollmentError = null;
+    this.apiService.enrollStudentInSubject(this.selectedStudent.id, subjectId).subscribe({
+      next: (updatedStudent) => {
+        const index = this.students.findIndex(s => s.id === updatedStudent.id);
+        if (index !== -1) {
+          this.students[index] = updatedStudent;
+          this.selectedStudent = updatedStudent;
+          this.selectedStudentSubjects = updatedStudent.subjects || [];
+        }
+        this.enrollmentLoading = false;
+        this.loadStudents();
+      },
+      error: (err) => {
+        this.enrollmentError = 'Failed to enroll: ' + (err.error?.error || err.message);
+        this.enrollmentLoading = false;
+        console.error('Error enrolling:', err);
+      }
+    });
+  }
+
+  unenrollFromSubject(subjectId: number) {
+    if (!this.selectedStudent?.id) return;
+    this.enrollmentLoading = true;
+    this.enrollmentError = null;
+    this.apiService.unenrollStudentFromSubject(this.selectedStudent.id, subjectId).subscribe({
+      next: (updatedStudent) => {
+        const index = this.students.findIndex(s => s.id === updatedStudent.id);
+        if (index !== -1) {
+          this.students[index] = updatedStudent;
+          this.selectedStudent = updatedStudent;
+          this.selectedStudentSubjects = updatedStudent.subjects || [];
+        }
+        this.enrollmentLoading = false;
+        this.loadStudents();
+      },
+      error: (err) => {
+        this.enrollmentError = 'Failed to unenroll: ' + (err.error?.error || err.message);
+        this.enrollmentLoading = false;
+        console.error('Error unenrolling:', err);
+      }
+    });
   }
 }
 

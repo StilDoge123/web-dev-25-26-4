@@ -1,0 +1,197 @@
+<style>
+  .main {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  .content {
+    background: light-dark(var(--p-surface-50), var(--p-surface-900));
+    border-radius: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding: 2.5rem;
+    width: 100%;
+    max-width: 500px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  }
+
+  .title {
+    font-weight: 700;
+    font-size: 1.75rem;
+    text-align: center;
+    width: 100%;
+    color: var(--p-primary-color);
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .form-field label {
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin: 0.25rem;
+  }
+
+  .form-field input {
+    width: 100%;
+  }
+
+  .error-text {
+    color: var(--p-red-500);
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+  }
+
+  .submit-button {
+    margin-top: 1rem;
+  }
+
+  .table-container {
+    margin-top: 2rem;
+    width: 100%;
+  }
+
+  .nav-link {
+    margin-bottom: 1rem;
+  }
+</style>
+
+<main class="main">
+  <div class="content">
+    <div class="nav-link">
+      <a routerLink="/" style="color: var(--p-primary-color); text-decoration: none;">
+        ← Back to Students
+      </a>
+      <a routerLink="/university" style="color: var(--p-primary-color); text-decoration: none;">
+        → Manage Universities
+      </a>
+    </div>
+
+    <span class="title">Subject Form</span>
+
+    <div class="error-text" *ngIf="error" style="margin-bottom: 1rem;">
+      {{ error }}
+    </div>
+
+    <form [formGroup]="subjectForm" (ngSubmit)="onSubmit()">
+      <div class="form-field">
+        <label for="name">Subject Name</label>
+        <input
+          id="name"
+          type="text"
+          pInputText
+          formControlName="name"
+          placeholder="Enter subject name"
+        />
+        <span class="error-text" *ngIf="getFieldError('name')">
+          {{ getFieldError("name") }}
+        </span>
+      </div>
+
+      <div class="form-field">
+        <label for="code">Subject Code</label>
+        <input
+          id="code"
+          type="text"
+          pInputText
+          formControlName="code"
+          placeholder="Enter subject code"
+        />
+        <span class="error-text" *ngIf="getFieldError('code')">
+          {{ getFieldError("code") }}
+        </span>
+      </div>
+
+      <div class="form-field">
+        <label for="credits">Subject credits</label>
+        <input
+          id="credits"
+          type="text"
+          pInputText
+          formControlName="credits"
+          placeholder="Enter subject credits"
+        />
+        <span class="error-text" *ngIf="getFieldError('credits')">
+          {{ getFieldError("credits") }}
+        </span>
+      </div>
+
+      <div class="submit-button w-full" style="display: flex; gap: 0.5rem;">
+        <p-button 
+          type="submit" 
+          [label]="editingSubject ? 'Update Subject' : 'Add Subject'" 
+          [loading]="loading"
+          [disabled]="loading"
+        ></p-button>
+        <p-button 
+          *ngIf="editingSubject"
+          type="button"
+          label="Cancel"
+          severity="secondary"
+          [outlined]="true"
+          (click)="cancelEdit()"
+          [disabled]="loading"
+        ></p-button>
+      </div>
+    </form>
+
+    <div class="table-container">
+      <p-table 
+        [value]="subjects" 
+        [tableStyle]="{ 'min-width': '100%' }"
+        [loading]="loading"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th>Name</th>
+            <th>Code</th>
+            <th>Credits</th>
+            <th>Actions</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-subject>
+          <tr>
+            <td>{{ subject.name }}</td>
+            <td>{{ subject.code }}</td>
+            <td>{{ subject.credits }}</td>
+            <td>
+              <div style="display: flex; gap: 0.5rem;">
+                <p-button
+                  icon="pi pi-pencil"
+                  severity="info"
+                  [rounded]="true"
+                  [outlined]="true"
+                  (click)="editSubject(subject)"
+                  [disabled]="loading"
+                />
+                <p-button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  [rounded]="true"
+                  [outlined]="true"
+                  (click)="deleteSubject(subject)"
+                  [disabled]="loading"
+                />
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="3" style="text-align: center; padding: 2rem;">
+              No universities found
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  </div>
+</main>
+
